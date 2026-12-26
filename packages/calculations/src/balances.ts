@@ -80,26 +80,68 @@ function simplifiedPayments(balances: Balance[]): Payment[] {
 
 /**
  * Simplify debts off: each person repays whoever paid for them. Debts between
- * the same two people are netted, and payments between them count too.
+ * the same two people are netted, payments between them count too, and debts
+ * that run in a circle cancel out. Nobody is asked to pay someone they don't
+ * already owe.
  */
 function directPayments(ledger: Ledger): Payment[] {
-  const owed = new Map(
-    ledger.memberIds.map((id) => [id, new Map<string, Amount>()]),
-  );
+  const { memberIds } = ledger;
+  const owed = new Map(memberIds.map((id) => [id, new Map<string, Amount>()]));
   for (const { from, to, amount } of debts(ledger)) {
     const row = owed.get(from)!;
     row.set(to, (row.get(to) ?? 0) + amount);
   }
 
-  const payments: Payment[] = [];
-  for (const from of ledger.memberIds) {
-    for (const to of ledger.memberIds) {
+  const net: Payment[] = [];
+  for (const from of memberIds) {
+    for (const to of memberIds) {
       const amount =
         (owed.get(from)!.get(to) ?? 0) - (owed.get(to)!.get(from) ?? 0);
-      if (from !== to && amount > 0) payments.push({ from, to, amount });
+      if (from !== to && amount > 0) net.push({ from, to, amount });
     }
   }
-  return payments;
+  return cancelCircles(net);
+}
+
+/**
+ * If A owes B, B owes C and C owes A, takes the smallest of those debts off
+ * all three. No balance changes, and once every balance is zero nothing is
+ * left. Without this, a group that settled up with simplify debts on would
+ * see debts again after turning it off.
+ */
+function cancelCircles(net: Payment[]): Payment[] {
+  let remaining = net;
+  for (;;) {
+    const circle = findCircle(remaining);
+    if (!circle) return remaining;
+    const smallest = Math.min(...circle.map((debt) => debt.amount));
+    for (const debt of circle) debt.amount -= smallest;
+    remaining = remaining.filter((debt) => debt.amount > 0);
+  }
+}
+
+/** Follows debts from person to person until one leads back to the path. */
+function findCircle(net: Payment[]): Payment[] | undefined {
+  const deadEnds = new Set<string>();
+
+  const follow = (person: string, path: Payment[]): Payment[] | undefined => {
+    const start = path.findIndex((debt) => debt.from === person);
+    if (start !== -1) return path.slice(start);
+    if (deadEnds.has(person)) return undefined;
+    for (const debt of net) {
+      if (debt.from !== person) continue;
+      const circle = follow(debt.to, [...path, debt]);
+      if (circle) return circle;
+    }
+    deadEnds.add(person);
+    return undefined;
+  };
+
+  for (const { from } of net) {
+    const circle = follow(from, []);
+    if (circle) return circle;
+  }
+  return undefined;
 }
 
 /**

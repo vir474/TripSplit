@@ -81,6 +81,35 @@ describe("netting", () => {
   });
 });
 
+describe("debts that run in a circle, with simplify debts off", () => {
+  const chain: Ledger = {
+    memberIds,
+    expenses: [expense("ben", 1000, ["asha"]), expense("chloe", 1000, ["ben"])],
+    payments: [],
+  };
+
+  it("lists nothing after a group settled up with the switch on", () => {
+    const settled = { ...chain, payments: whoPaysWhom(chain, true) };
+    expect(settled.payments).toEqual([{ from: "asha", to: "chloe", amount: 1000 }]);
+    expect(whoPaysWhom(settled, false)).toEqual([]);
+  });
+
+  it("keeps what is left over when the debts differ", () => {
+    const ledger = { ...chain, expenses: [...chain.expenses, expense("asha", 400, ["chloe"])] };
+    expect(whoPaysWhom(ledger, false)).toEqual([
+      { from: "asha", to: "ben", amount: 600 },
+      { from: "ben", to: "chloe", amount: 600 },
+    ]);
+  });
+
+  it("leaves a chain that isn't a circle alone", () => {
+    expect(whoPaysWhom(chain, false)).toEqual([
+      { from: "asha", to: "ben", amount: 1000 },
+      { from: "ben", to: "chloe", amount: 1000 },
+    ]);
+  });
+});
+
 describe("invalid ledgers", () => {
   const base: Ledger = { memberIds, expenses: [], payments: [] };
   const part = (memberId: string, amount: number) => ({ memberId, amount });
@@ -143,7 +172,8 @@ describe("any group", () => {
         const list = whoPaysWhom(ledger, simplify);
         const settled = { ...ledger, payments: [...ledger.payments, ...list] };
         expect(calculateBalances(settled).every((b) => b.amount === 0)).toBe(true);
-        expect(whoPaysWhom(settled, simplify)).toEqual([]);
+        expect(whoPaysWhom(settled, true)).toEqual([]);
+        expect(whoPaysWhom(settled, false)).toEqual([]);
         if (simplify) expect(list.length).toBeLessThan(ledger.memberIds.length);
       }),
     );
