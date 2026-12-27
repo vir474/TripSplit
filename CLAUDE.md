@@ -27,9 +27,13 @@ behind them. When the owner makes or changes a decision, update this file.
 - A mobile-friendly web app comes first, not a phone app.
 - The phone apps come later and will be separate native apps, not the web app in a
   wrapper. The web and phone apps share one design language.
-- The design is travel themed. Each element, such as an expense or a stay, has its
-  own shape, animation and colour, so people can tell them apart instinctively.
-  Colours follow an established colour theory.
+- **Always keep the elements theory.** The design is travel themed. Each element of
+  the app, such as an expense or a stay, has its own shape, animation and colour,
+  so people can tell them apart instinctively. Every screen, on web and phone,
+  follows this, and any new element gets its own set too.
+- The palette is Lagoon, a split-complementary colour scheme. The README's "Design
+  language" lists the chosen shapes, colours and animations. The owner may change
+  individual picks later, but not the theory.
 - The stack is Node.js, Express, PostgreSQL and React, all in TypeScript. No
   Supabase: the owner wants something basic, even if we build sign-in ourselves.
 - Google is the only way to sign in for the MVP.
@@ -71,6 +75,12 @@ one is wrong.
   balance again.
 - Deleting an account keeps the person's name in shared groups. A group with no
   joined members left is deleted.
+
+**Design**
+
+- The component library is HeroUI on the web and HeroUI Native on phones, both with
+  Tailwind. Try it on one real screen before committing to it.
+- The typeface is Overpass, which is based on road sign lettering.
 
 **Driving times**
 

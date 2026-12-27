@@ -229,6 +229,46 @@ If sign-in doesn't work, the browser goes to `/?signInError=` followed by
 Every change to a group, its members or its expenses must call `lockGroup` first
 and `recordHistory` in the same transaction.
 
+## Design language
+
+The design is travel themed. Each element of the app has its own shape, colour and
+animation, so people can tell them apart without reading. This applies to every
+screen, on web and phone. No screens use it yet.
+
+| Element | Shape | Colour | Icon on it | Animation |
+| --- | --- | --- | --- | --- |
+| Trip (a group) | Luggage tag | Sea teal `#057176` | White | Swings |
+| Person | Round passport stamp | Bougainvillea pink `#ca358b` | White | Stamps down |
+| Expense | Torn receipt | Sunset orange `#ef7926` | Dark | Prints out |
+| Shares | Postage stamp | Stamp red `#a20519` | White | Tears off |
+| Balance | Dial | The owe and owed colours | White needle | Needle settles |
+| Payment | Boarding pass | Gold `#fdca3a` | Dark | Takes off |
+| Stay | Arched doorway | Night blue `#01435f` | White | Door opens |
+| Activity | Map pin | Palm green `#37c695` | Dark | Drops in |
+| Driving time | Road | Road grey `#819798` | Dark | Drives in |
+
+White is `#ffffff` and dark is `#14201f`. Amounts have their own text colours:
+
+| Amount | Light mode | Dark mode |
+| --- | --- | --- |
+| You owe | `#a54b00` | `#fe9b61` |
+| You are owed | `#076b6f` | `#17d0d8` |
+
+The palette is called Lagoon. It is split complementary: teal is the main colour,
+and orange and pink sit on either side of its opposite on the colour wheel. Places
+are mostly cool colours, money is warm and people are pink.
+
+- **Never rely on colour alone.** Every element keeps its own shape and icon, and
+  amounts always come with words or a sign.
+- **60-30-10:** about 60% neutral background, 30% teal and 10% accents.
+- **Red is not for payments.** It would make them look like errors.
+- **Animations have a meaning.** One plays when its element is added or changed,
+  never in a loop. All of them stop for people who turn motion off.
+- **History has no look of its own.** Each entry shows the element that changed.
+- **A new element** needs its own shape, colour and animation. Check that its colour
+  stands out from the others for people who are colour-blind, and that its icon is
+  easy to see.
+
 ## Changing the database
 
 Add a file to `packages/server/migrations` with the next number, such as
