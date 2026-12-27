@@ -15,3 +15,5 @@ export function parseId(value: unknown): string {
 }
 
 export const memberIdSchema = idSchema;
+
+export const sharesSchema = z.int().min(1).max(1000);

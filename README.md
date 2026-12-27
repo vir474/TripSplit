@@ -12,12 +12,10 @@ change to the setup, commands, structure or rules described here.
 | --- | --- |
 | Splitting and balance calculations | Built, in `packages/calculations` |
 | Google sign-in, groups and invite links | Backend built, in `packages/server`. No screens yet |
-| Expenses, settling up and history | Not started |
+| Expenses, group shares, leaving or removing someone | Backend built. No screens yet |
+| Balances, settling up and history | Changes are recorded for the history. Nothing shows them yet |
 | Trip planner | Not started |
 | Web app | Not started |
-
-Leaving a group and removing someone from it come with expenses, because they
-depend on the person's balance being zero.
 
 ## Getting started
 
@@ -85,6 +83,10 @@ cd packages/calculations   # or packages/server
 npx vitest
 ```
 
+The server uses the compiled calculations. The commands in the table compile them
+first where needed. After changing the calculations, run
+`npm run build:calculations` before running the server's tests this way.
+
 ## Structure
 
 The repository uses npm workspaces: each folder in `packages` is its own package.
@@ -108,6 +110,10 @@ packages/
       sessions.ts     Keeps people signed in
       accounts.ts     The signed-in person's own account
       groups.ts       Groups, members and invite links
+      expenses.ts     Expenses and how they are split
+      balances.ts     Works out balances from the saved expenses
+      membership.ts   Checks who is in a group, and locks it for changes
+      history.ts      Records who changed what
     test/           Runs the whole server, with a stand-in for Google
 compose.yaml        The database for local development
 tsconfig.base.json  TypeScript settings every package extends
@@ -168,10 +174,34 @@ shown to the user.
 | `GET /api/groups/:id` | The group, its members and its invite link |
 | `PATCH /api/groups/:id` | Changes `name` |
 | `POST /api/groups/:id/members` | Adds someone by `displayName` |
-| `PATCH /api/groups/:id/members/:memberId` | Changes a member's `displayName` |
+| `PATCH /api/groups/:id/members/:memberId` | Changes a member's `displayName`, `shares` or both |
+| `DELETE /api/groups/:id/members/:memberId` | Leaves the group, or removes someone else |
 | `POST /api/groups/:id/invite-link` | Replaces the invite link, so the old one stops working |
 | `GET /api/invites/:token` | The group's name, and the names nobody has taken yet |
 | `POST /api/invites/:token/join` | Joins as an existing `memberId`, or as someone new with an optional `displayName` |
+| `GET /api/groups/:id/expenses` | The group's expenses, newest first |
+| `POST /api/groups/:id/expenses` | Adds an expense. Without a `split`, it uses the group's shares |
+| `GET /api/groups/:id/expenses/:expenseId` | One expense |
+| `PUT /api/groups/:id/expenses/:expenseId` | Replaces the whole expense, including its `split` |
+| `DELETE /api/groups/:id/expenses/:expenseId` | Deletes an expense |
+
+An expense looks like this. The other splits are `equal` with `memberIds`, `exact`
+with an `amount` for each member, and `percentage` with a `percentage` for each.
+
+```json
+{
+  "description": "Hotel",
+  "amount": 12000,
+  "date": "2026-01-31",
+  "paidBy": "1",
+  "split": {
+    "type": "shares",
+    "members": [{ "memberId": "1", "shares": 2 }, { "memberId": "2", "shares": 1 }]
+  }
+}
+```
+
+Replies add the expense's `id` and its `parts`, which are what each person owes.
 
 If sign-in doesn't work, the browser goes to `/?signInError=` followed by
 `cancelled`, `expired` or `failed`. The server's log has the reason for `failed`.
@@ -187,12 +217,22 @@ If sign-in doesn't work, the browser goes to `/?signInError=` followed by
   of someone who hasn't joined. After that, only that person can.
 - Deleting an account keeps the person's name in their groups, no longer linked
   to them. A group with no joined members left is deleted.
+- Any member can add, change or delete any expense, and change anyone's shares.
+- Any member can leave, or remove someone else, once that person's balance is
+  zero. Their name stays on past expenses, listed under `formerMembers`, and can
+  be used again. If they come back, they join as someone new.
+- Someone who has left can't be added to an expense. Changing or deleting an old
+  expense is refused if it would give them a balance again.
+- When the last joined member leaves, the group is deleted.
 - Sign-in lasts 30 days.
+
+Every change to a group, its members or its expenses must call `lockGroup` first
+and `recordHistory` in the same transaction.
 
 ## Changing the database
 
 Add a file to `packages/server/migrations` with the next number, such as
-`002_expenses.sql`. Never edit one that is already on `main`, because databases
+`003_payments.sql`. Never edit one that is already on `main`, because databases
 that have run it won't run it again.
 
 ## Money rules

@@ -59,7 +59,11 @@ one is wrong.
 **Accounts and groups**
 
 - Anyone with the invite link can join as any name nobody has taken yet.
-- Names are unique within a group.
+- Names are unique within a group. The name of someone who has left can be reused.
+- Any member can remove any other member whose balance is zero. Someone who comes
+  back joins as a new person.
+- An old expense can't be changed in a way that gives someone who has left a
+  balance again.
 - Deleting an account keeps the person's name in shared groups. A group with no
   joined members left is deleted.
 

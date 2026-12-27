@@ -23,7 +23,10 @@ describe("groups", () => {
       name: "Goa trip",
       currency: "INR",
       inviteLink: expect.stringMatching(new RegExp(`^${app.appUrl}/join/[\\w-]{24}$`)),
-      members: [{ id: expect.any(String), displayName: "Asha", joined: true, isYou: true }],
+      members: [
+        { id: expect.any(String), displayName: "Asha", shares: 1, joined: true, isYou: true },
+      ],
+      formerMembers: [],
     });
     const { groups } = (await asha.get("/api/groups")).body;
     expect(groups[0]).toEqual({ id: response.body.id, name: "Goa trip", currency: "INR" });
@@ -103,8 +106,8 @@ describe("invite links", () => {
     const joined = await ben.post(`${invitePath(group)}/join`, { memberId: benjamin.id });
     expect(joined.status).toBe(200);
     expect(joined.body.members).toEqual([
-      { id: group.members[0].id, displayName: "Asha", joined: true, isYou: false },
-      { id: benjamin.id, displayName: "Benjamin", joined: true, isYou: true },
+      { id: group.members[0].id, displayName: "Asha", shares: 1, joined: true, isYou: false },
+      { id: benjamin.id, displayName: "Benjamin", shares: 1, joined: true, isYou: true },
     ]);
     expect((await ben.get(invitePath(group))).body).toMatchObject({
       alreadyJoined: true, availableMembers: [],

@@ -100,6 +100,8 @@ export class Browser {
 
   get = (path: string) => this.request("GET", path);
   post = (path: string, body?: unknown) => this.request("POST", path, body);
+  put = (path: string, body: unknown) => this.request("PUT", path, body);
+  delete = (path: string) => this.request("DELETE", path);
   patch = (path: string, body: unknown) => this.request("PATCH", path, body);
 
   /** Goes to Google and returns the address Google sends the browser back to. */

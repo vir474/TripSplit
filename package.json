@@ -10,8 +10,12 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
+    "build:calculations": "npm run build --workspace @tripsplit/calculations",
+    "pretypecheck": "npm run build:calculations",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "pretest": "npm run build:calculations",
     "test": "npm test --workspaces --if-present",
+    "predev": "npm run build:calculations",
     "dev": "npm run dev --workspace @tripsplit/server",
     "start": "npm start --workspace @tripsplit/server"
   },
