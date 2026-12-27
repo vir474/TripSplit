@@ -11,22 +11,60 @@ change to the setup, commands, structure or rules described here.
 | Part | Status |
 | --- | --- |
 | Splitting and balance calculations | Built, in `packages/calculations` |
-| Google sign-in, groups and invite links | Not started |
+| Google sign-in, groups and invite links | Backend built, in `packages/server`. No screens yet |
 | Expenses, settling up and history | Not started |
 | Trip planner | Not started |
+| Web app | Not started |
 
-There is no server, database or web app to run yet.
+Leaving a group and removing someone from it come with expenses, because they
+depend on the person's balance being zero.
 
 ## Getting started
 
-You need Node.js 22.12 or later.
+You need Node.js 22.12 or later, and Docker for the database. You can use your
+own PostgreSQL 16 instead of Docker.
 
 ```sh
 git clone https://github.com/vir474/tripsplit.git
 cd tripsplit
 npm install
+docker compose up -d
 npm test
 ```
+
+The tests need the database but not Google. They create a temporary database and
+delete it afterwards. To use another PostgreSQL server, set `TEST_DATABASE_URL`
+to a user that may create databases.
+
+### Set up Google sign-in
+
+The server needs its own client ID and secret from Google.
+
+1. Create a project in the [Google Cloud console](https://console.cloud.google.com/).
+2. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview)
+   and fill in the app name and contact email. Choose **External** as the audience.
+3. On the [Clients](https://console.cloud.google.com/auth/clients) page, create a
+   client of type **Web application**. Under **Authorized redirect URIs**, add
+   exactly `http://localhost:3000/auth/google/callback`.
+4. Copy the client ID and secret straight away, because Google shows the secret
+   only once.
+5. Run `cp packages/server/.env.example packages/server/.env` and paste both into
+   the new file. Git ignores it. Never commit the secret: this repository is public.
+
+The app asks Google only for a name and email address, so it needs no list of
+test users.
+
+### Run the server
+
+```sh
+npm run dev
+```
+
+It creates or updates the database tables when it starts. To check sign-in, open
+<http://localhost:3000/auth/google?returnTo=/api/me>. After you choose a Google
+account you should see your name and email address as JSON.
+
+Until the web app exists, other pages, including invite links, show "Not found".
 
 ## Commands
 
@@ -37,11 +75,13 @@ Run these from the top folder. They cover every package.
 | `npm test` | Runs all the tests once |
 | `npm run typecheck` | Checks the types without building |
 | `npm run build` | Compiles each package into its `dist` folder |
+| `npm run dev` | Runs the server, and restarts it when you edit the code |
+| `npm start` | Runs the compiled server. Run `npm run build` first |
 
 To rerun the tests as you edit:
 
 ```sh
-cd packages/calculations
+cd packages/calculations   # or packages/server
 npx vitest
 ```
 
@@ -58,6 +98,18 @@ packages/
       money.ts      Amount type and limits
       errors.ts     CalculationError, thrown when a money rule is broken
     test/
+  server/           The API: Express and PostgreSQL
+    migrations/     Database changes, run in order of file name
+    src/
+      main.ts         Starts the server
+      app.ts          Puts the routes together
+      auth-routes.ts  Sign-in and sign-out addresses
+      google.ts       Talks to Google
+      sessions.ts     Keeps people signed in
+      accounts.ts     The signed-in person's own account
+      groups.ts       Groups, members and invite links
+    test/           Runs the whole server, with a stand-in for Google
+compose.yaml        The database for local development
 tsconfig.base.json  TypeScript settings every package extends
 ```
 
@@ -97,6 +149,51 @@ whoPaysWhom(ledger, true); // ben pays asha 3000, chloe pays asha 3000
 
 An expense can be split in four ways: `equal`, `shares`, `exact` and
 `percentage`. Percentages are in hundredths of a percent, so 33.33% is `3333`.
+
+## API
+
+Everything under `/api` needs a signed-in person and uses JSON. Errors look like
+`{ "error": { "code": "name_taken", "message": "..." } }`. The message can be
+shown to the user.
+
+| Request | What it does |
+| --- | --- |
+| `GET /auth/google?returnTo=/path` | Sends the browser to Google, then back to `returnTo` |
+| `POST /auth/sign-out` | Signs out |
+| `GET /api/me` | Your id, email and display name |
+| `PATCH /api/me` | Changes `displayName`, used for groups you make or join later |
+| `DELETE /api/me` | Deletes your account |
+| `GET /api/groups` | Your groups |
+| `POST /api/groups` | Makes a group from `name` and `currency` |
+| `GET /api/groups/:id` | The group, its members and its invite link |
+| `PATCH /api/groups/:id` | Changes `name` |
+| `POST /api/groups/:id/members` | Adds someone by `displayName` |
+| `PATCH /api/groups/:id/members/:memberId` | Changes a member's `displayName` |
+| `POST /api/groups/:id/invite-link` | Replaces the invite link, so the old one stops working |
+| `GET /api/invites/:token` | The group's name, and the names nobody has taken yet |
+| `POST /api/invites/:token/join` | Joins as an existing `memberId`, or as someone new with an optional `displayName` |
+
+If sign-in doesn't work, the browser goes to `/?signInError=` followed by
+`cancelled`, `expired` or `failed`. The server's log has the reason for `failed`.
+
+## Account and group rules
+
+- People are recognised by Google's permanent id, never by email address, which
+  can change.
+- Only members can see a group. Everyone else gets "not found".
+- Anyone with the invite link can join, and can take any name that nobody has
+  taken yet.
+- Names in a group are unique, ignoring capitals. Any member can change the name
+  of someone who hasn't joined. After that, only that person can.
+- Deleting an account keeps the person's name in their groups, no longer linked
+  to them. A group with no joined members left is deleted.
+- Sign-in lasts 30 days.
+
+## Changing the database
+
+Add a file to `packages/server/migrations` with the next number, such as
+`002_expenses.sql`. Never edit one that is already on `main`, because databases
+that have run it won't run it again.
 
 ## Money rules
 
